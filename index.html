@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>GhostOps — Cloud Cost Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',sans-serif;background:#050b18;color:#e2e8f0;min-height:100vh;}
+.bg-orbs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:0.35;}
+.orb1{width:700px;height:700px;background:#3b0d8f;top:-200px;left:-150px;}
+.orb2{width:600px;height:600px;background:#0d3b7a;top:40%;right:-180px;}
+.orb3{width:500px;height:500px;background:#06b06a;bottom:-120px;left:30%;opacity:0.18;}
+.shell{max-width:860px;margin:0 auto;padding:32px 24px;position:relative;z-index:1;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px;}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{width:42px;height:42px;background:linear-gradient(135deg,#7c3aed,#4f46e5);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.logo-text{font-size:20px;font-weight:700;background:linear-gradient(90deg,#a78bfa,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.logo-sub{font-size:11px;color:#64748b;letter-spacing:0.5px;text-transform:uppercase;}
+.live-badge{display:flex;align-items:center;gap:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);border-radius:20px;padding:6px 14px;font-size:11px;color:#34d399;font-weight:500;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#34d399;animation:pulse-dot 1.5s ease-in-out infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.5;transform:scale(0.7);}}
+.connect-section{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:24px;margin-bottom:24px;}
+.connect-title{font-size:14px;font-weight:600;color:#e2e8f0;margin-bottom:4px;}
+.connect-desc{font-size:12px;color:#475569;margin-bottom:20px;line-height:1.6;}
+.key-input-label{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;font-weight:500;}
+.key-input{width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px 16px;color:#e2e8f0;font-family:'JetBrains Mono',monospace;font-size:13px;transition:border-color 0.2s;margin-bottom:20px;}
+.key-input:focus{outline:none;border-color:#7c3aed;}
+.cloud-label{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:12px;font-weight:500;}
+.cloud-tabs{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;}
+.cloud-tab{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);cursor:pointer;transition:all 0.2s;font-size:13px;color:#64748b;font-weight:500;}
+.cloud-tab:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15);}
+.cloud-tab.active{border-color:#7c3aed;background:rgba(124,58,237,0.12);color:#a78bfa;}
+.cloud-tab.coming-soon{opacity:0.5;cursor:not-allowed;}
+.cloud-icon{font-size:18px;}
+.coming-badge{font-size:9px;background:rgba(255,255,255,0.08);color:#64748b;border-radius:4px;padding:1px 6px;margin-left:4px;}
+.scan-btn{background:linear-gradient(90deg,#7c3aed,#4f46e5);border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:600;padding:12px 28px;cursor:pointer;transition:opacity 0.2s;font-family:'Inter',sans-serif;width:100%;}
+.scan-btn:hover{opacity:0.85;}
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px;}
+.kpi-card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:18px;position:relative;overflow:hidden;}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kpi-card.purple::before{background:linear-gradient(90deg,#7c3aed,#a78bfa);}
+.kpi-card.red::before{background:linear-gradient(90deg,#dc2626,#f87171);}
+.kpi-card.green::before{background:linear-gradient(90deg,#059669,#34d399);}
+.kpi-label{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;font-weight:500;}
+.kpi-val{font-size:30px;font-weight:700;margin-bottom:6px;}
+.kpi-card.purple .kpi-val{color:#a78bfa;}
+.kpi-card.red .kpi-val{color:#f87171;}
+.kpi-card.green .kpi-val{color:#34d399;}
+.kpi-change{font-size:11px;color:#475569;}
+.section-label{font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:12px;}
+.anomaly-list{display:flex;flex-direction:column;gap:9px;margin-bottom:24px;}
+.anomaly-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:13px;padding:15px 18px;display:flex;align-items:center;gap:14px;transition:all 0.2s;}
+.anomaly-card:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);}
+.anomaly-icon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:rgba(139,92,246,0.18);}
+.anomaly-body{flex:1;}
+.anomaly-name{font-size:13px;font-weight:500;color:#cbd5e1;margin-bottom:3px;}
+.anomaly-desc{font-size:11px;color:#475569;}
+.anomaly-right{text-align:right;flex-shrink:0;}
+.anomaly-cost{font-size:13px;font-weight:600;color:#f87171;margin-bottom:5px;}
+.badge{font-size:10px;font-weight:600;border-radius:6px;padding:2px 8px;display:inline-block;}
+.badge-high{background:rgba(239,68,68,0.15);color:#f87171;}
+.badge-med{background:rgba(234,179,8,0.13);color:#eab308;}
+.badge-low{background:rgba(20,184,166,0.13);color:#2dd4bf;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;}
+.panel{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:18px;}
+.panel-title{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:16px;}
+.donut-wrap{display:flex;align-items:center;gap:16px;}
+.legend-item{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:11px;color:#94a3b8;}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.legend-val{margin-left:auto;color:#cbd5e1;font-weight:500;}
+.bar-item{margin-bottom:12px;}
+.bar-header{display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-bottom:6px;}
+.bar-track{height:5px;background:rgba(255,255,255,0.07);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#7c3aed,#a78bfa);transition:width 1s ease;}
+.ai-panel{background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.2);border-radius:16px;padding:18px;margin-bottom:24px;}
+.ai-header{display:flex;align-items:center;gap:9px;margin-bottom:14px;}
+.ai-chip{background:linear-gradient(90deg,#7c3aed,#4f46e5);font-size:10px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;letter-spacing:0.5px;}
+.ai-title-text{font-size:12px;font-weight:500;color:#a5b4fc;}
+.ai-insight{font-size:13px;color:#94a3b8;line-height:1.7;margin-bottom:14px;}
+.ai-actions{display:flex;flex-direction:column;gap:8px;}
+.ai-action{display:flex;align-items:center;gap:10px;font-size:12px;color:#7c7cff;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.2);border-radius:9px;padding:10px 14px;cursor:pointer;transition:background 0.2s;width:100%;text-align:left;font-family:'Inter',sans-serif;}
+.ai-action:hover{background:rgba(99,102,241,0.18);}
+.footer{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);}
+.footer-txt{font-size:11px;color:#334155;}
+.spinner{display:inline-block;width:11px;height:11px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;margin-right:5px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#results-section{display:none;}
+</style>
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<div class="shell">
+
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-icon">👻</div>
+      <div>
+        <div class="logo-text">GhostOps</div>
+        <div class="logo-sub">Cloud Cost Intelligence</div>
+      </div>
+    </div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      LIVE AUDIT
+    </div>
+  </div>
+
+  <div class="connect-section">
+    <div class="connect-title">🔌 Connect Your Cloud</div>
+    <div class="connect-desc">Paste your API key and select your cloud provider. GhostOps will automatically scan for unused resources and generate an AI-powered cost reduction plan.</div>
+    <div class="key-input-label">Your API Key</div>
+    <input id="api-key-input" class="key-input" type="password" placeholder="Paste your cloud API key here..."/>
+    <div class="cloud-label">Select Cloud Provider</div>
+    <div class="cloud-tabs">
+      <div class="cloud-tab active" onclick="selectCloud('firebase')" id="tab-firebase">
+        <span class="cloud-icon">🔥</span>Firebase
+      </div>
+      <div class="cloud-tab coming-soon" onclick="showComingSoon('GCP')">
+        <span class="cloud-icon">☁️</span>Google Cloud<span class="coming-badge">SOON</span>
+      </div>
+      <div class="cloud-tab coming-soon" onclick="showComingSoon('AWS')">
+        <span class="cloud-icon">🟠</span>AWS<span class="coming-badge">SOON</span>
+      </div>
+      <div class="cloud-tab coming-soon" onclick="showComingSoon('Azure')">
+        <span class="cloud-icon">🔵</span>Azure<span class="coming-badge">SOON</span>
+      </div>
+    </div>
+    <button class="scan-btn" onclick="runScan()">⚡ Scan for Ghost Resources</button>
+  </div>
+
+  <div id="results-section">
+    <div class="kpi-row">
+      <div class="kpi-card purple">
+        <div class="kpi-label">Ghost Resources</div>
+        <div class="kpi-val" id="kpi-total">0</div>
+        <div class="kpi-change">Detected in your infrastructure</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-label">Monthly Waste</div>
+        <div class="kpi-val" id="kpi-waste">$0</div>
+        <div class="kpi-change">Being wasted right now</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">Recoverable</div>
+        <div class="kpi-val" id="kpi-save">$0</div>
+        <div class="kpi-change">You could save this monthly</div>
+      </div>
+    </div>
+
+    <div class="section-label">Detected Ghost Resources</div>
+    <div class="anomaly-list" id="anomaly-list"></div>
+
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">Waste by Type</div>
+        <div class="donut-wrap">
+          <svg width="90" height="90" viewBox="0 0 90 90">
+            <circle cx="45" cy="45" r="34" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="11"/>
+            <circle id="donut-vm" cx="45" cy="45" r="34" fill="none" stroke="#7c3aed" stroke-width="11" stroke-dasharray="0 213" stroke-dashoffset="27" transform="rotate(-90 45 45)"/>
+            <circle id="donut-ip" cx="45" cy="45" r="34" fill="none" stroke="#ef4444" stroke-width="11" stroke-dasharray="0 213" stroke-dashoffset="27" transform="rotate(-90 45 45)"/>
+            <circle id="donut-storage" cx="45" cy="45" r="34" fill="none" stroke="#eab308" stroke-width="11" stroke-dasharray="0 213" stroke-dashoffset="27" transform="rotate(-90 45 45)"/>
+            <circle id="donut-db" cx="45" cy="45" r="34" fill="none" stroke="#14b8a6" stroke-width="11" stroke-dasharray="0 213" stroke-dashoffset="27" transform="rotate(-90 45 45)"/>
+          </svg>
+          <div style="flex:1">
+            <div class="legend-item"><div class="legend-dot" style="background:#7c3aed"></div>VMs<span class="legend-val" id="legend-vm">0%</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>IPs<span class="legend-val" id="legend-ip">0%</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#eab308"></div>Storage<span class="legend-val" id="legend-storage">0%</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#14b8a6"></div>DBs<span class="legend-val" id="legend-db">0%</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Cost Breakdown</div>
+        <div id="bar-chart"></div>
+      </div>
+    </div>
+
+    <div class="ai-panel">
+      <div class="ai-header">
+        <span class="ai-chip">AI</span>
+        <span class="ai-title-text">LLaMA 3.3 Remediation Insight</span>
+      </div>
+      <div class="ai-insight" id="ai-insight">Analyzing your infrastructure...</div>
+      <div class="ai-actions">
+        <button class="ai-action" onclick="runScan()">⚡ Re-scan resources</button>
+        <button class="ai-action" onclick="document.getElementById('results-section').style.display='none'">🗑️ Clear and start over</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="footer-txt" id="scan-time">Ready</div>
+      <button class="scan-btn" style="width:auto" onclick="runScan()">Run Full Scan</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+
+  const GROQ_KEY = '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';
+  let firebaseInitialized = false;
+
+  function selectCloud(cloud) {
+    document.querySelectorAll('.cloud-tab:not(.coming-soon)').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + cloud).classList.add('active');
+  }
+
+  function showComingSoon(name) {
+    alert(name + ' integration coming soon! Currently GhostOps supports Firebase. ' + name + ' support will be added in the next version.');
+  }
+
+  async function runScan() {
+
+    let key = document.getElementById('api-key-input').value.trim();
+
+    if (!key) {
+      alert('Please paste your Firebase API key first!');
+      return;
+    }
+
+    document.querySelector('.scan-btn').innerHTML = '<span class="spinner"></span>Scanning...';
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('ai-insight').innerHTML = 'GhostOps AI is scanning your Firebase resources...';
+
+    try {
+
+      const firebaseConfig = {
+        apiKey: key,
+        authDomain: "ghostops-2c08a.firebaseapp.com",
+        databaseURL: "https://ghostops-2c08a-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "ghostops-2c08a",
+        storageBucket: "ghostops-2c08a.firebasestorage.app",
+        messagingSenderId: "599218905255",
+        appId: "1:599218905255:web:7dd28ee2faa0526769fb82"
+      };
+
+      if (!firebaseInitialized) {
+        firebase.initializeApp(firebaseConfig);
+        firebaseInitialized = true;
+      }
+
+      const db = firebase.database();
+      const snapshot = await db.ref('resourec2 /resources').once('value');
+
+      if (!snapshot.exists()) {
+        document.getElementById('ai-insight').innerHTML = 'No resources found in your Firebase database.';
+        document.querySelector('.scan-btn').innerHTML = 'Scan for Ghost Resources';
+        return;
+      }
+
+      const data = snapshot.val();
+      const resources = Object.values(data);
+
+      let ghosts = resources.filter(function(r) {
+        return r.status === 'idle' ||
+               r.status === 'unused' ||
+               r.status === 'orphaned' ||
+               r.cpu_usage === '0%' ||
+               r.attached === 'false' ||
+               r.connections === '0';
+      });
+
+      let totalWaste = ghosts.reduce(function(sum, r) {
+        return sum + (r.cost_per_month || 0);
+      }, 0);
+
+      document.getElementById('kpi-total').textContent = ghosts.length;
+      document.getElementById('kpi-waste').textContent = '$' + totalWaste;
+      document.getElementById('kpi-save').textContent = '$' + Math.floor(totalWaste * 0.85);
+
+      var icons = {
+        'Virtual Machine': '🖥️',
+        'Storage Bucket': '🪣',
+        'IP Address': '🌐',
+        'Database': '🗄️'
+      };
+
+      let anomalyHTML = '';
+      let vmCost = 0, ipCost = 0, storageCost = 0, dbCost = 0;
+
+      ghosts.forEach(function(r) {
+        let severity = r.cost_per_month > 100 ? 'high' : r.cost_per_month > 30 ? 'med' : 'low';
+        let icon = icons[r.type] || '⚙️';
+        let desc = r.last_used ? 'Last used: ' + r.last_used :
+                   r.last_accessed ? 'Last accessed: ' + r.last_accessed :
+                   r.connections === '0' ? 'No active connections' : 'Unattached';
+
+        if (r.type === 'Virtual Machine') vmCost += r.cost_per_month || 0;
+        if (r.type === 'IP Address') ipCost += r.cost_per_month || 0;
+        if (r.type === 'Storage Bucket') storageCost += r.cost_per_month || 0;
+        if (r.type === 'Database') dbCost += r.cost_per_month || 0;
+
+        anomalyHTML += '<div class="anomaly-card">' +
+          '<div class="anomaly-icon">' + icon + '</div>' +
+          '<div class="anomaly-body">' +
+          '<div class="anomaly-name">' + r.name + '</div>' +
+          '<div class="anomaly-desc">' + r.type + ' · ' + desc + '</div>' +
+          '</div>' +
+          '<div class="anomaly-right">' +
+          '<div class="anomaly-cost">-$' + r.cost_per_month + '/mo</div>' +
+          '<span class="badge badge-' + severity + '">' + severity.toUpperCase() + '</span>' +
+          '</div></div>';
+      });
+
+      document.getElementById('anomaly-list').innerHTML = anomalyHTML;
+
+      let barHTML = '';
+      let costData = [
+        { label: 'Virtual Machines', cost: vmCost },
+        { label: 'IP Addresses', cost: ipCost },
+        { label: 'Storage', cost: storageCost },
+        { label: 'Databases', cost: dbCost }
+      ].filter(function(d) { return d.cost > 0; });
+
+      let maxCost = Math.max.apply(null, costData.map(function(d) { return d.cost; }));
+
+      costData.forEach(function(d) {
+        let pct = maxCost > 0 ? Math.round((d.cost / maxCost) * 100) : 0;
+        barHTML += '<div class="bar-item">' +
+          '<div class="bar-header"><span>' + d.label + '</span><span style="color:#f87171">$' + d.cost + '/mo</span></div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+          '</div>';
+      });
+
+      document.getElementById('bar-chart').innerHTML = barHTML;
+
+      let resourceSummary = ghosts.map(function(r) {
+        return '- ' + r.name + ' (' + r.type + '): ' + (r.last_used || r.last_accessed || 'inactive') + ', costs $' + r.cost_per_month + '/month';
+      }).join('\n');
+
+      let response = await fetch(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + GROQ_KEY
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [{
+              role: 'user',
+              content: 'You are GhostOps, an expert cloud cost optimization AI. A Firebase infrastructure scan found these idle/wasteful resources:\n' + resourceSummary + '\nTotal monthly waste: $' + totalWaste + '\nGive a sharp 3-point remediation plan. Be specific and actionable. Under 150 words.'
+            }],
+            max_tokens: 250
+          })
+        }
+      );
+
+      let aiData = await response.json();
+      let answer = aiData.choices[0].message.content || 'Analysis complete.';
+
+      document.getElementById('ai-insight').innerHTML = answer.replace(/\n/g, '<br>');
+      document.getElementById('scan-time').innerHTML = 'Last scan: just now · Firebase: ghostops-2c08a';
+
+    } catch(err) {
+      document.getElementById('ai-insight').innerHTML = 'Error: ' + err.message;
+      console.error(err);
+    }
+
+    document.querySelector('.scan-btn').innerHTML = 'Scan for Ghost Resources';
+  }
+
+</script>
+</body>
+</html>
